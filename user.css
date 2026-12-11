@@ -344,6 +344,14 @@ html[data-lucid-cover="1"] .lucid-art-layer[data-lucid-slot="1"] {
 	background-color: transparent;
 }
 
+/* The search dropdown (z-index 7) is trapped inside the search
+ * lens' isolated stacking context at z-auto, so it loses to both
+ * the main view's sticky header (z 1) and the cinema panel (z 5).
+ * Raise the nav bar itself above both. */
+#global-nav-bar {
+	z-index: 60;
+}
+
 #global-nav-bar :is(.qxmESh112XlM9plvFzlP, .QCRPYyruwIqZoYNEvhDB, :has(> input[data-top-bar-search])),
 :is(#main-view, #Desktop_LeftSidebar_Id) input[role="searchbox"] {
 	background-color: var(--lucid-clear-fill);
