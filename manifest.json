@@ -1,0 +1,15 @@
+{
+    "name": "Lucid Glass",
+    "description": "Apple Liquid Glass-inspired translucent theme with refractive controls and an album-reactive lyrics cinema.",
+    "preview": "screenshots/home.png",
+    "readme": "README.md",
+    "usercss": "user.css",
+    "schemes": "color.ini",
+    "include": [
+        "https://raw.githubusercontent.com/expires0n/spicetify-lucid-glass/main/theme.js"
+    ],
+    "authors": [
+        { "name": "expires0n", "url": "https://github.com/expires0n" }
+    ],
+    "tags": ["glass", "liquid-glass", "translucent", "album-art", "minimal"]
+}

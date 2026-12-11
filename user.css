@@ -1,0 +1,972 @@
+/* Lucid Liquid Glass (v3): Apple HIG materials model.
+ *
+ * - Regular glass (sidebar, right panel, menus): content blurs and loses
+ *   opacity behind it, scroll-edge fades where content meets the panel.
+ * - Clear glass (player, search, chips over artwork): highly translucent,
+ *   dimmed, specular rim reacts to the pointer (theme.js optics).
+ * - Content layer (rows, cards, tiles): standard translucent material
+ *   only, no heavy blur, long-settle transitions everywhere so colour
+ *   changes fade instead of snapping.
+ */
+:root {
+	--lucid-text: var(--spice-text);
+	--lucid-subtext: var(--spice-subtext);
+	--lucid-accent: color-mix(in srgb, var(--spice-button) 80%, var(--spice-primary, var(--spice-button)));
+	--lucid-accent-hover: color-mix(in srgb, var(--lucid-accent) 73%, white);
+	--lucid-accent-press: color-mix(in srgb, var(--lucid-accent) 82%, var(--spice-player));
+	--lucid-divider: rgb(236 243 255 / 0.13);
+	--lucid-hover: rgb(236 243 255 / 0.08);
+	--lucid-pressed: rgb(236 243 255 / 0.15);
+	--lucid-selected: color-mix(in srgb, var(--lucid-accent) 18%, transparent);
+	--lucid-shadow: rgb(3 6 12 / 0.52);
+	--lucid-lift: 0 2px 6px rgb(3 6 12 / 0.34), 0 12px 28px var(--lucid-shadow);
+
+	--lucid-radius-control: 12px;
+	--lucid-radius-cover: 16px;
+	--lucid-radius-pane: 26px;
+	--lucid-radius-menu: 19px;
+	--lucid-pill: 999px;
+	--lucid-ease: cubic-bezier(0.25, 1, 0.35, 1);
+	--lucid-spring: cubic-bezier(0.34, 1.45, 0.4, 1);
+	--lucid-motion: 340ms;
+	--lucid-fade-slow: 700ms;
+	--lucid-art-fade: 1100ms;
+
+	/* Alphas lowered vs v2 so the blurred artwork peeks through the
+	 * reading surfaces ("content scrolls and peeks from beneath"). */
+	--lucid-content-fill: rgba(var(--spice-rgb-main), 0.74);
+	--lucid-side-fill: rgba(var(--spice-rgb-sidebar), 0.55);
+	--lucid-clear-fill: rgba(var(--spice-rgb-player), 0.42);
+	--lucid-clear-hover: rgba(var(--spice-rgb-main-elevated), 0.58);
+	--lucid-menu-fill: rgba(var(--spice-rgb-main-elevated), 0.84);
+	--lucid-card-fill: rgba(var(--spice-rgb-card), 0.34);
+	--lucid-card-fill-hover: rgba(var(--spice-rgb-card), 0.48);
+	--lucid-chip-fill: rgb(235 243 255 / 0.10);
+	--lucid-chip-fill-hover: rgb(235 243 255 / 0.18);
+
+	--lucid-frost: blur(28px) saturate(1.5) brightness(1.04);
+	--lucid-clear-frost: blur(14px) saturate(1.55) brightness(0.88);
+	--lucid-card-frost: blur(12px) saturate(1.3);
+	/* Right panel gets the clearest regular glass: the artwork behind
+	 * it is bright, so a dark fill stamps a black rectangle over it. */
+	--lucid-panel-fill: rgba(var(--spice-rgb-sidebar), 0.38);
+	--lucid-panel-frost: blur(30px) saturate(1.6) brightness(1.08);
+
+	--lucid-stage: radial-gradient(ellipse 82% 51% at 68% 114%, color-mix(in srgb, var(--lucid-accent) 31%, #222634), transparent 86%),
+		radial-gradient(ellipse 57% 73% at 3% 1%, #3b4557, transparent 92%),
+		radial-gradient(ellipse 51% 76% at 108% 22%, #323744, transparent 82%),
+		linear-gradient(147deg, #262a33, #191c23 55%, #11131a);
+	--lucid-pane-light: radial-gradient(ellipse 110% 52% at 0% 0%, rgb(244 249 255 / 0.20), transparent 72%),
+		linear-gradient(150deg, rgb(243 249 255 / 0.07), transparent 45%, rgb(187 206 232 / 0.09));
+	--lucid-pane-edge: inset 0 1px 0 rgb(250 253 255 / 0.38), inset 0 -1px 0 rgb(214 230 252 / 0.16),
+		inset 0 0 0 1px rgb(231 241 255 / 0.14);
+	--lucid-lens-light: radial-gradient(ellipse 75% 130% at 19% -67%, rgb(255 255 255 / 0.39), transparent 90%),
+		linear-gradient(167deg, rgb(243 249 255 / 0.11), transparent 53%, rgb(214 231 255 / 0.14));
+	--lucid-lens-edge: inset 0 1px 0 rgb(255 255 255 / 0.50), inset 0 -1px 0 rgb(214 231 255 / 0.31),
+		inset 0 0 0 1px rgb(235 244 255 / 0.19);
+	--lucid-header-wash: radial-gradient(ellipse min(100%, 54rem) 26rem at 12% -2%,
+			color-mix(in srgb, var(--lucid-accent) 16%, transparent),
+			color-mix(in srgb, var(--lucid-accent) 6%, transparent) 53%, transparent 100%);
+	/* Scroll-edge fade: content dissolves into the panel over ~44px
+	 * instead of being guillotined at the panel boundary. */
+	--lucid-scroll-fade: linear-gradient(to bottom, transparent, black 44px,
+		black calc(100% - 44px), transparent);
+}
+
+/* Scope Encore tokens to dark base surfaces. Inverted and status controls
+ * have their own foreground roles. */
+:root.encore-dark-theme,
+.encore-dark-theme :is(.encore-app-frame-set, .encore-base-set) {
+	--text-base: var(--lucid-text);
+	--text-subdued: var(--lucid-subtext);
+	--text-bright-accent: var(--lucid-accent);
+	--essential-base: var(--lucid-text);
+	--essential-subdued: var(--lucid-subtext);
+	--essential-bright-accent: var(--lucid-accent);
+	--background-tinted-base: var(--lucid-hover);
+	--background-tinted-highlight: var(--lucid-pressed);
+	--background-tinted-press: var(--lucid-selected);
+	/* Stock scroll viewports and panel layers paint --background-base
+	 * opaque; that is what made the side panels render as black slabs
+	 * over the artwork. Keep every base layer translucent so the
+	 * blurred cover shows through them. */
+	--background-base: rgba(var(--spice-rgb-main), 0.42);
+	--background-highlight: rgba(var(--spice-rgb-main-elevated), 0.50);
+	--background-press: rgba(var(--spice-rgb-sidebar), 0.45);
+	--background-elevated-base: rgba(var(--spice-rgb-main-elevated), 0.55);
+	--background-elevated-highlight: rgba(var(--spice-rgb-highlight-elevated), 0.60);
+	--background-elevated-press: rgba(var(--spice-rgb-highlight-elevated), 0.50);
+}
+
+.encore-dark-theme .encore-bright-accent-set {
+	--background-base: var(--lucid-accent);
+	--background-highlight: var(--lucid-accent-hover);
+	--background-press: var(--lucid-accent-press);
+	--background-elevated-base: var(--lucid-accent);
+	--background-elevated-highlight: var(--lucid-accent-hover);
+	--background-elevated-press: var(--lucid-accent-press);
+}
+
+body,
+button,
+input,
+select,
+textarea {
+	font-family: system-ui, "CircularSp", "Helvetica Neue", Arial, sans-serif;
+	font-optical-sizing: auto;
+}
+
+body {
+	background: var(--lucid-stage);
+}
+
+::selection {
+	background-color: var(--spice-tab-active);
+	color: var(--lucid-text);
+}
+
+:focus-visible {
+	outline: 2px solid var(--lucid-accent);
+	outline-offset: 2px;
+}
+
+/* All copies of the scene share the same cover slots, so the art fades
+ * at the same time behind the app and under the optical surfaces. */
+#lucid-art-bg {
+	position: fixed;
+	inset: 0;
+	z-index: 0;
+	overflow: hidden;
+	pointer-events: none;
+}
+
+.lucid-scene {
+	position: absolute;
+	inset: 0;
+	overflow: hidden;
+	background: var(--lucid-stage);
+}
+
+.lucid-art-layer {
+	position: absolute;
+	inset: -64px;
+	background-position: center 42%;
+	background-size: cover;
+	filter: blur(49px) saturate(1.2) brightness(0.75);
+	opacity: 0;
+	transition: opacity var(--lucid-art-fade) var(--lucid-ease);
+}
+
+.lucid-art-layer[data-lucid-slot="0"] {
+	background-image: var(--lucid-cover-0, none);
+}
+
+.lucid-art-layer[data-lucid-slot="1"] {
+	background-image: var(--lucid-cover-1, none);
+}
+
+html[data-lucid-cover="0"] .lucid-art-layer[data-lucid-slot="0"],
+html[data-lucid-cover="1"] .lucid-art-layer[data-lucid-slot="1"] {
+	opacity: var(--lucid-cover-opacity, 0.84);
+}
+
+/* Refraction applies to a clipped copy of the art and lighting only. The
+ * foreground text, focus rings and player hit targets stay on top. */
+[data-lucid-glass] {
+	position: relative;
+	isolation: isolate;
+}
+
+.lucid-optics,
+.lucid-refraction,
+.lucid-optics::before,
+.lucid-optics::after {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	border-radius: inherit;
+}
+
+.lucid-optics {
+	z-index: -1;
+	overflow: hidden;
+}
+
+.lucid-optics-defs {
+	position: absolute;
+}
+
+.lucid-refraction {
+	overflow: hidden;
+}
+
+.lucid-refraction .lucid-scene {
+	inset: auto;
+	width: 100vw;
+	height: 100vh;
+}
+
+.lucid-refraction .lucid-art-layer {
+	filter: blur(9px) saturate(1.32) brightness(0.64);
+}
+
+.lucid-optics::before {
+	content: "";
+	z-index: 1;
+	background: var(--lucid-lens-light), var(--lucid-clear-fill);
+	box-shadow: inset 0 2px 5px rgb(239 248 255 / 0.18), inset 0 -5px 9px rgb(4 10 20 / 0.38),
+		inset 0 0 0 3px rgb(235 244 255 / 0.055);
+	transition: background-color var(--lucid-motion) var(--lucid-ease);
+}
+
+.lucid-optics::after {
+	content: "";
+	z-index: 2;
+	padding: 1.5px;
+	background: radial-gradient(ellipse 112px 44px at var(--lucid-glint-x, 18%) var(--lucid-glint-y, 0%),
+			rgb(255 255 255 / 0.97), transparent 100%),
+		linear-gradient(134deg, rgb(250 253 255 / 0.75), rgb(226 238 255 / 0.18) 35%,
+			rgb(209 226 255 / 0.28) 63%, rgb(243 249 255 / 0.68));
+	mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+	mask-composite: exclude;
+	opacity: 0.83;
+	transition: opacity var(--lucid-motion) var(--lucid-ease);
+}
+
+[data-lucid-glass]:is(:hover, :focus-within) .lucid-optics::after {
+	opacity: 1;
+}
+
+[data-lucid-glass]:active .lucid-optics::before {
+	background-color: var(--lucid-clear-hover);
+}
+
+/* Window frame */
+.Root,
+.PbMBx95owTmQYYdfnp3j,
+.G0r21Xb5HbCgpzJwqiev {
+	background-color: transparent !important;
+}
+
+#main-view,
+#Desktop_LeftSidebar_Id,
+.dMf_PkfPVTEuSmc11MZp {
+	border-radius: var(--lucid-radius-pane);
+}
+
+#main-view {
+	background-color: var(--lucid-content-fill);
+	background-image: none;
+	box-shadow: inset 0 1px 0 rgb(235 243 255 / 0.18), inset 0 0 0 1px rgb(235 243 255 / 0.065),
+		0 12px 40px rgb(3 6 12 / 0.35);
+}
+
+#Desktop_LeftSidebar_Id,
+.dMf_PkfPVTEuSmc11MZp {
+	background-color: var(--lucid-side-fill);
+	background-image: var(--lucid-pane-light);
+	box-shadow: var(--lucid-pane-edge), 0 8px 24px rgb(4 9 17 / 0.26);
+	backdrop-filter: var(--lucid-frost);
+}
+
+/* Right panel: no shadow, no gradient. Pixel evidence showed the
+ * corner shading was the pane-light gradient ending at the corners
+ * plus stage bleed through the .55 fill. Flat uniform fill, shadow
+ * fully off — corners render identical to edge midpoints. */
+.dMf_PkfPVTEuSmc11MZp {
+	background-color: rgba(var(--spice-rgb-sidebar), 0.72);
+	background-image: none;
+	box-shadow: none;
+	/* Clip children to the panel radius: square-cornered inner layers
+	 * (peek, header strip) otherwise paint over the rounded corners. */
+	overflow: hidden;
+}
+
+/* Panel header strip (the "Liked Songs" context row): stock .42 fill
+ * and a 0 6px 10px shadow on square corners — the shaded band at the
+ * panel's top corners. Clear both. */
+.dMf_PkfPVTEuSmc11MZp .FrzNGNchJMrcjyiyhO1S {
+	background: transparent !important;
+	box-shadow: none !important;
+}
+
+/* The visible right-panel surface is the BKBh container inside the
+ * .dMf_ wrapper: its radius var defaults to 0px, it paints a black
+ * outline frame, and the npv layers under it carry opaque dynamic
+ * backgrounds. Mirror the left sidebar treatment exactly (same fill,
+ * pane sheen, specular edge, frost) minus the outer shadow. */
+.BKBhMtk7_HSsKiFLJtC_ {
+	--cinema-container-radius: var(--lucid-radius-pane);
+	outline-color: transparent;
+	background-color: var(--lucid-side-fill);
+	background-image: var(--lucid-pane-light);
+	box-shadow: var(--lucid-pane-edge);
+	backdrop-filter: var(--lucid-frost);
+}
+
+/* Live-DOM evidence (CDP computed styles): the right panel stacks
+ * translucent dark layers — .dMf_ wrapper .55, peek .42, aside
+ * #Desktop_PanelContainer_Id .42, its child .42 — compositing to
+ * ~85% opaque, i.e. a black slab. The left panel has exactly one
+ * .55 layer. Clear every inner layer so the wrapper is the only
+ * surface, identical to the left. The fauxMainViewEnd peek strips
+ * (8px opaque bars at the panel's left edge) go transparent too. */
+#Desktop_PanelContainer_Id,
+#Desktop_PanelContainer_Id > *,
+.Root__right-sidebar-peek {
+	background: transparent !important;
+}
+
+.Root__right-sidebar-fauxMainViewEnd > * {
+	background-color: transparent !important;
+}
+
+.BKBhMtk7_HSsKiFLJtC_ .xT1RZwPYcz7B6Ce7d5_5 {
+	background: transparent !important;
+}
+
+.lucid-cinema-on .BKBhMtk7_HSsKiFLJtC_ .xT1RZwPYcz7B6Ce7d5_5 {
+	background-color: rgba(var(--spice-rgb-main), 0.06) !important;
+}
+
+#Desktop_LeftSidebar_Id .yAneh8mS1FolwrgwEr9D,
+.dMf_PkfPVTEuSmc11MZp .xT1RZwPYcz7B6Ce7d5_5 {
+	background-color: transparent;
+	border-radius: inherit;
+	outline-color: transparent;
+	/* Scroll edge: rows fade out under the panel header / above the
+	 * player instead of ending at a hard horizontal line. */
+	mask-image: var(--lucid-scroll-fade);
+}
+
+/* The navigation controls float over the same scene as the player. */
+#global-nav-bar {
+	background-color: transparent;
+}
+
+#global-nav-bar :is(.qxmESh112XlM9plvFzlP, .QCRPYyruwIqZoYNEvhDB, :has(> input[data-top-bar-search])),
+:is(#main-view, #Desktop_LeftSidebar_Id) input[role="searchbox"] {
+	background-color: var(--lucid-clear-fill);
+	background-image: var(--lucid-lens-light);
+	border-radius: var(--lucid-pill);
+	box-shadow: var(--lucid-lens-edge), 0 4px 12px rgb(4 9 17 / 0.27);
+	backdrop-filter: var(--lucid-clear-frost);
+	transition: background-color var(--lucid-motion) var(--lucid-ease), box-shadow var(--lucid-motion) var(--lucid-ease);
+}
+
+#global-nav-bar :is(.qxmESh112XlM9plvFzlP, .QCRPYyruwIqZoYNEvhDB, :has(> input[data-top-bar-search])):is(:hover, :focus-within),
+:is(#main-view, #Desktop_LeftSidebar_Id) input[role="searchbox"]:is(:hover, :focus) {
+	background-color: var(--lucid-clear-hover);
+}
+
+#global-nav-bar [data-lucid-glass="search"]:has(> .lucid-optics:not([hidden])) {
+	background: transparent;
+	box-shadow: 0 4px 12px rgb(4 9 17 / 0.31);
+	backdrop-filter: none;
+}
+
+#global-nav-bar input[data-top-bar-search] {
+	background: transparent;
+	box-shadow: none;
+}
+
+#global-nav-bar input[data-top-bar-search]:focus-visible {
+	outline: 0;
+}
+
+#global-nav-bar :has(> input[data-top-bar-search]:focus-visible) {
+	outline: 2px solid var(--lucid-accent);
+	outline-offset: 1px;
+}
+
+#global-nav-bar .QCRPYyruwIqZoYNEvhDB {
+	gap: 2px;
+	padding: 2px 3px;
+}
+
+#main-view .main-topBar-background {
+	background-color: var(--lucid-menu-fill) !important;
+	border-radius: var(--lucid-radius-pane) var(--lucid-radius-pane) 0 0;
+	backdrop-filter: var(--lucid-frost);
+	/* Longer, shallower tail: content scrolling under the bar blurs and
+	 * fades gradually (Apple scroll edge effect) instead of meeting a
+	 * visible band edge halfway down the header zone. */
+	mask-image: linear-gradient(black 42%, rgb(0 0 0 / 0.80) 58%,
+		rgb(0 0 0 / 0.42) 76%, transparent);
+}
+
+#main-view .main-topBar-overlay,
+#main-view .main-topBar-background::after {
+	background: transparent;
+}
+
+/* Home header tint: stock layer is a 256px block whose background ends
+ * abruptly. Stretch it, desaturate it, and dissolve its lower half with
+ * a long mask tail so the page colour melts into the content fill. */
+#main-view .h1AjDPMDbQn9UTUl6owY {
+	height: 340px;
+	opacity: 0.82;
+	filter: saturate(0.72) brightness(0.96);
+	mask-image: linear-gradient(to bottom, black 12%, rgb(0 0 0 / 0.78) 38%,
+		rgb(0 0 0 / 0.50) 58%, rgb(0 0 0 / 0.22) 76%, rgb(0 0 0 / 0.07) 90%, transparent);
+}
+
+/* Spotify has separate legacy and dynamic color layers for the entity
+ * header and action bar. The same page wash sits behind both and the tracks. */
+#main-view .main-entityHeader-containerNormal :is(.N6W22Ky7W6I93tr3vrqE, .A0hGajCN2_Y1J_AjxSJh),
+#main-view :is(.T2XRKvkWneSSMSOCEo40, .rRzDzkFoPB1jsHaUjsDT) {
+	background: transparent !important;
+}
+
+#main-view :is([data-testid="playlist-page"], [data-testid="album-page"]),
+#main-view .main-view-container__scroll-node-child:has(.main-entityHeader-containerNormal):not(:has([data-testid="playlist-page"], [data-testid="album-page"])) {
+	background-image: var(--lucid-header-wash);
+	background-repeat: no-repeat;
+}
+
+#main-view .main-entityHeader-metaDataText {
+	color: var(--lucid-subtext);
+}
+
+#main-view .main-entityHeader-title {
+	letter-spacing: -0.037em;
+}
+
+#main-view :is(.main-entityHeader-imageContainerNew, .main-entityHeader-image):not(.YCUiZNTgXDl4x1GTW47D) {
+	border-radius: var(--lucid-radius-cover);
+}
+
+/* Stock container radius is 4px and the img overflows it, so cover
+ * corners render square. Clip the container and let the img inherit. */
+#main-view .main-entityHeader-imageContainerNew {
+	overflow: hidden;
+}
+
+#main-view :is(.main-entityHeader-imageContainerNew, .main-entityHeader-image) img {
+	border-radius: inherit;
+}
+
+/* Right-panel (now playing) cover reuses the entity-header image
+ * outside #main-view; stock 4px radius made it read as a square card. */
+.dMf_PkfPVTEuSmc11MZp :is(.main-entityHeader-imageContainerNew, .main-entityHeader-image):not(.YCUiZNTgXDl4x1GTW47D) {
+	/* Full-width cover on a ~400px panel: cover radius reads sharp at
+	 * this size, pane radius matches the panel it sits in. */
+	border-radius: var(--lucid-radius-pane);
+	box-shadow: 0 12px 32px rgb(3 6 12 / 0.45), inset 0 0 0 1px rgb(255 255 255 / 0.08);
+}
+
+/* Melt the panel cover edges into the panel: alpha fades over 26px on
+ * every side instead of a hard luminance step against near-black. */
+.dMf_PkfPVTEuSmc11MZp .main-entityHeader-imageContainerNew:not(.YCUiZNTgXDl4x1GTW47D) {
+	mask-image: linear-gradient(to bottom, transparent, black 26px, black calc(100% - 26px), transparent),
+		linear-gradient(to right, transparent, black 26px, black calc(100% - 26px), transparent);
+	mask-composite: intersect;
+	-webkit-mask-composite: source-in;
+}
+
+.dMf_PkfPVTEuSmc11MZp .main-entityHeader-imageContainerNew {
+	overflow: hidden;
+}
+
+.dMf_PkfPVTEuSmc11MZp :is(.main-entityHeader-imageContainerNew, .main-entityHeader-image) img {
+	border-radius: inherit;
+	filter: saturate(0.94) brightness(0.98);
+}
+
+/* Fallback for hashed npv cover/thumb imgs with no stock radius class.
+ * :where() keeps specificity at element level, so stock circular
+ * avatars (class-level 50%) still win over this. */
+:where(.dMf_PkfPVTEuSmc11MZp) img {
+	border-radius: var(--lucid-radius-cover);
+}
+
+:where(.dMf_PkfPVTEuSmc11MZp .nL2a9KOrkvOlg4iyuRDL) img {
+	border-radius: var(--lucid-radius-cover);
+}
+
+#main-view .main-entityHeader-shadow {
+	box-shadow: 0 16px 34px var(--lucid-shadow);
+}
+
+/* Route changes materialize softly instead of popping in. */
+@keyframes lucid-view-in {
+	from { opacity: 0; transform: translateY(6px); }
+}
+
+#main-view [data-testid$="-page"] {
+	animation: lucid-view-in var(--lucid-motion) var(--lucid-ease);
+}
+
+/* Library, filters, and track lists */
+#Desktop_LeftSidebar_Id [class*="legacy-list-row__on-click"],
+#main-view .main-trackList-trackListRow {
+	border-radius: var(--lucid-radius-control);
+	transition: background-color var(--lucid-motion) var(--lucid-ease);
+}
+
+#Desktop_LeftSidebar_Id [class*="legacy-list-row__on-click"]:hover,
+#main-view .main-trackList-trackListRow:hover {
+	background-color: var(--lucid-hover);
+	background-image: linear-gradient(180deg, rgb(255 255 255 / 0.05), transparent 65%);
+}
+
+#Desktop_LeftSidebar_Id :is([aria-selected="true"], [aria-current="page"], [aria-current="true"]),
+#main-view .main-trackList-selected {
+	border-radius: var(--lucid-radius-control);
+	background-color: var(--lucid-selected);
+}
+
+#main-view .main-trackList-active :is(.main-trackList-rowTitle, .main-trackList-rowMarker) {
+	color: var(--lucid-accent);
+}
+
+#main-view .main-trackList-trackListHeaderRow {
+	border-bottom-color: var(--lucid-divider);
+}
+
+#main-view .main-trackList-trackListHeaderStuck.main-trackList-trackListHeader {
+	background: linear-gradient(var(--lucid-menu-fill) 68%, var(--lucid-content-fill));
+	border-bottom-color: transparent;
+	box-shadow: 0 7px 16px rgb(4 9 17 / 0.16);
+	backdrop-filter: var(--lucid-frost);
+}
+
+/* Chips float clear-glass over the page tint; press/hover bloom slowly
+ * with a slight spring so state changes never snap. */
+:is(#Desktop_LeftSidebar_Id, #main-view) [data-encore-id="chip"] {
+	border-radius: var(--lucid-pill);
+	background-color: var(--lucid-chip-fill);
+	background-image: var(--lucid-lens-light);
+	box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28), inset 0 0 0 1px var(--lucid-divider),
+		0 2px 8px rgb(4 9 17 / 0.18);
+	backdrop-filter: var(--lucid-clear-frost);
+	transition: background-color var(--lucid-motion) var(--lucid-ease),
+		box-shadow var(--lucid-motion) var(--lucid-ease),
+		transform var(--lucid-motion) var(--lucid-spring);
+}
+
+:is(#Desktop_LeftSidebar_Id, #main-view) [data-encore-id="chip"]:hover {
+	background-color: var(--lucid-chip-fill-hover);
+}
+
+:is(#Desktop_LeftSidebar_Id, #main-view) [data-encore-id="chip"]:active {
+	transform: scale(0.96);
+}
+
+:is(#Desktop_LeftSidebar_Id, #main-view) [data-encore-id="chip"]:is([aria-pressed="true"], [aria-checked="true"]) {
+	--background-tinted-base: var(--lucid-selected);
+	--background-tinted-highlight: var(--lucid-selected);
+	background-color: var(--lucid-selected);
+	box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.35), inset 0 0 0 1px rgb(255 255 255 / 0.22),
+		0 4px 16px var(--lucid-shadow);
+}
+
+/* Liked Songs also ships hard-coded violet chip and pager tokens. */
+#main-view [data-testid="playlist-page"] .OnnRUBqotw4yqmXEgl2o {
+	--background-tinted-base: var(--lucid-hover);
+	--background-tinted-highlight: var(--lucid-pressed);
+	--background-tinted-press: var(--lucid-selected);
+}
+
+#main-view [data-testid="playlist-page"] :is(.Hsoph8D3RqzgYDLXINZ7, [aria-checked="true"] > .OnnRUBqotw4yqmXEgl2o) {
+	--background-base: var(--lucid-accent);
+	--background-highlight: var(--lucid-accent-hover);
+	--background-press: var(--lucid-accent-press);
+}
+
+/* Media surfaces. Tiles are content layer: translucent standard material
+ * with a soft top spec, no heavy blur. Keep filter effects off repeated
+ * grid cards and rows. */
+#main-view .main-card-card,
+#main-view [class*="legacy-box--as-link"],
+.dMf_PkfPVTEuSmc11MZp .nL2a9KOrkvOlg4iyuRDL {
+	border-radius: var(--lucid-radius-cover);
+}
+
+#main-view .main-card-card {
+	background-color: var(--lucid-card-fill);
+	background-image: var(--lucid-pane-light);
+	box-shadow: inset 0 1px 0 rgb(250 253 255 / 0.16), inset 0 0 0 1px rgb(231 241 255 / 0.07);
+	backdrop-filter: var(--lucid-card-frost);
+	transition: background-color var(--lucid-motion) var(--lucid-ease),
+		box-shadow var(--lucid-motion) var(--lucid-ease),
+		transform var(--lucid-motion) var(--lucid-spring);
+}
+
+#main-view [class*="legacy-box--as-link"] {
+	background-color: var(--lucid-card-fill);
+	background-image: var(--lucid-pane-light);
+	box-shadow: inset 0 1px 0 rgb(250 253 255 / 0.16), inset 0 0 0 1px rgb(231 241 255 / 0.07);
+	transition: background-color var(--lucid-motion) var(--lucid-ease),
+		box-shadow var(--lucid-motion) var(--lucid-ease),
+		transform var(--lucid-motion) var(--lucid-spring);
+}
+
+#main-view :is(.main-card-card, [class*="legacy-box--as-link"]):is(:hover, :focus-within) {
+	background-color: var(--lucid-card-fill-hover);
+	box-shadow: inset 0 1px 0 rgb(250 253 255 / 0.24), inset 0 0 0 1px rgb(231 241 255 / 0.10),
+		0 10px 28px rgb(4 9 17 / 0.28);
+}
+
+#main-view :is(.main-card-card, [class*="legacy-box--as-link"]):active {
+	transform: scale(0.98);
+}
+
+#main-view :is(.main-cardImage-imageWrapper, .main-cardImage-image) {
+	border-radius: var(--lucid-radius-control);
+}
+
+#main-view :is(.main-cardImage-circular, .main-cardImage-circular .main-cardImage-image) {
+	border-radius: 50%;
+}
+
+/* Right-panel cards (lyrics preview, credits): regular glass inside the
+ * panel, so their edges melt into the panel instead of stamping on it. */
+.dMf_PkfPVTEuSmc11MZp .nL2a9KOrkvOlg4iyuRDL {
+	background-color: rgba(var(--spice-rgb-card), 0.50);
+	background-image: var(--lucid-pane-light);
+	box-shadow: inset 0 1px 0 rgb(250 253 255 / 0.22), inset 0 0 0 1px rgb(231 241 255 / 0.09);
+	backdrop-filter: var(--lucid-frost);
+	transition: background-color var(--lucid-motion) var(--lucid-ease);
+}
+
+/* Related music videos card: stock padding is 0 and the header/track
+ * sit at x=8, while every other panel card insets content by 16px.
+ * Shift header + carousel by 8px and add 16px top/bottom so the first
+ * thumb and title land on the same 16px grid; carousel pitch and
+ * right-edge scroll bleed are preserved. Thumb radius 4px -> cover. */
+.dMf_PkfPVTEuSmc11MZp .nL2a9KOrkvOlg4iyuRDL:has(.react-aria-GridListItem) {
+	padding-top: 16px;
+	padding-bottom: 16px;
+}
+
+.dMf_PkfPVTEuSmc11MZp .nL2a9KOrkvOlg4iyuRDL:has(.react-aria-GridListItem) > div:first-child {
+	padding-left: 16px;
+}
+
+.dMf_PkfPVTEuSmc11MZp .nL2a9KOrkvOlg4iyuRDL:has(.react-aria-GridListItem) > div:nth-child(2) {
+	margin-left: 8px;
+}
+
+.dMf_PkfPVTEuSmc11MZp .nL2a9KOrkvOlg4iyuRDL:has(.react-aria-GridListItem) img {
+	border-radius: var(--lucid-radius-cover);
+}
+
+/* Frosted popovers and menus materialize with a soft settle. */
+@keyframes lucid-pop-in {
+	from { opacity: 0; transform: translateY(4px) scale(0.98); }
+}
+
+:is(.main-contextMenu-menu, [data-encore-id="menu"], [data-encore-id="popover"]) {
+	background-color: var(--lucid-menu-fill) !important;
+	background-image: var(--lucid-pane-light);
+	border-radius: var(--lucid-radius-menu);
+	box-shadow: var(--lucid-pane-edge), var(--lucid-lift);
+	backdrop-filter: var(--lucid-frost);
+	animation: lucid-pop-in 260ms var(--lucid-ease);
+}
+
+.main-contextMenu-menu {
+	padding: 6px;
+}
+
+.main-contextMenu-menuItemButton {
+	border-radius: var(--lucid-radius-control);
+	transition: background-color var(--lucid-motion) var(--lucid-ease);
+}
+
+/* Floating transport controls and progress. Localized tooltips can change
+ * freely because play/pause is matched by its stable control identifier. */
+:is([data-testid="now-playing-bar"] .dhrE1Mg11rVzWEJ5Xy84, .main-nowPlayingBar-nowPlayingBar, [data-testid="desktop-next-now-playing-bar"]) {
+	--npb-shared-background: transparent;
+	--npb-shared-border-radius: var(--lucid-pill);
+	--play-button-icon-color: var(--lucid-text);
+	margin-inline: clamp(8px, 3.6vw, 64px);
+	border-radius: var(--lucid-pill);
+	background-color: var(--lucid-clear-fill);
+	background-image: var(--lucid-lens-light);
+	box-shadow: var(--lucid-lens-edge), var(--lucid-lift);
+	backdrop-filter: var(--lucid-clear-frost);
+}
+
+[data-testid="now-playing-bar"] [data-testid="desktop-next-now-playing-bar"] {
+	width: auto;
+}
+
+[data-lucid-glass="player"]:has(> .lucid-optics:not([hidden])) {
+	background: transparent;
+	box-shadow: var(--lucid-lift);
+	backdrop-filter: none;
+}
+
+[data-testid="now-playing-bar"] .dhrE1Mg11rVzWEJ5Xy84,
+.main-nowPlayingBar-nowPlayingBar {
+	padding-inline: clamp(9px, 1.25vw, 20px);
+}
+
+:is([data-testid="now-playing-bar"], .main-nowPlayingBar-nowPlayingBar) [data-testid="control-button-playpause"],
+#main-view .main-actionBar-ActionBar .encore-bright-accent-set {
+	background-image: var(--lucid-lens-light);
+	box-shadow: var(--lucid-lens-edge), 0 4px 14px rgb(4 9 17 / 0.28);
+}
+
+:is([data-testid="now-playing-bar"], .main-nowPlayingBar-nowPlayingBar) [data-testid="control-button-playpause"] {
+	--text-base: var(--lucid-text);
+	--essential-base: var(--lucid-text);
+	border-radius: var(--lucid-pill);
+	background-color: rgb(235 245 255 / 0.25);
+	color: var(--lucid-text);
+	transition: background-color var(--lucid-motion) var(--lucid-ease), transform var(--lucid-motion) var(--lucid-spring);
+}
+
+:is([data-testid="now-playing-bar"], .main-nowPlayingBar-nowPlayingBar) [data-testid="control-button-playpause"]:hover:enabled {
+	background-color: rgb(235 245 255 / 0.36);
+}
+
+:is([data-testid="now-playing-bar"], .main-nowPlayingBar-nowPlayingBar) [data-testid="control-button-playpause"]:active:enabled {
+	transform: scale(var(--lucid-press-scale, 0.94));
+}
+
+:is([data-testid="now-playing-bar"], .main-nowPlayingBar-nowPlayingBar) [data-testid="control-button-playpause"] svg {
+	fill: currentColor;
+}
+
+:is([data-testid="now-playing-bar"], .main-nowPlayingBar-nowPlayingBar) :is(.progress-bar__slider, .x-progressBar-progressBarFg) {
+	background-color: var(--lucid-text);
+}
+
+:is([data-testid="now-playing-bar"], .main-nowPlayingBar-nowPlayingBar) :is(.progress-bar__bg, .x-progressBar-progressBarBg) {
+	background-color: rgb(228 240 255 / 0.24);
+}
+
+@media (max-width: 900px) {
+	:is([data-testid="now-playing-bar"] .dhrE1Mg11rVzWEJ5Xy84, .main-nowPlayingBar-nowPlayingBar, [data-testid="desktop-next-now-playing-bar"]) {
+		margin-inline: 6px;
+	}
+}
+
+/* Cinema lyrics as media glass over the artwork: the stock from/to
+ * gradient layer is muted (background gradients cannot transition,
+ * so track changes snapped), colour movement comes from the
+ * crossfading blurred cover underneath. Line state changes run on
+ * the long settle curve instead of the stock 0.1s snap. */
+.Root__lyrics-cinema {
+	background-color: transparent;
+}
+
+/* The stage's diagonal gradient darkens toward the bottom-right;
+ * in cinema that slope reads as a dark band. Replace the stage
+ * with the flat album palette field while cinema is active. */
+.lucid-cinema-on body {
+	background: linear-gradient(180deg, var(--lucid-cinema-from, #232b3a), var(--lucid-cinema-to, #0d1119));
+}
+
+.lucid-cinema-on .BKBhMtk7_HSsKiFLJtC_ {
+	--cinema-container-radius: var(--lucid-radius-pane);
+	background-color: rgba(var(--spice-rgb-sidebar), 0.10);
+	/* Counter-gradient: the stage darkens toward the bottom-right,
+	 * which read as a dark band on the right in cinema. BKBh paints
+	 * above its backdrop, so this evens the field without touching
+	 * the global stage. */
+	background-image: linear-gradient(90deg, rgb(0 0 0 / 0.18), transparent 42%, transparent 58%, rgb(255 255 255 / 0.04));
+}
+
+/* Cinema background derives from the cover (theme.js palette):
+ * dominant colour darkened into a vertical gradient that sinks to
+ * near-black at the edges, over the blurred artwork. Registered
+ * custom properties let the palette crossfade on track change. */
+@property --lucid-cinema-from {
+	syntax: "<color>";
+	inherits: true;
+	initial-value: #232b3a;
+}
+
+@property --lucid-cinema-to {
+	syntax: "<color>";
+	inherits: true;
+	initial-value: #0d1119;
+}
+
+@property --lyrics-accent {
+	syntax: "<color>";
+	inherits: true;
+	initial-value: #ffffff;
+}
+
+html {
+	transition: --lucid-cinema-from 900ms var(--lucid-ease), --lucid-cinema-to 900ms var(--lucid-ease), --lyrics-accent 900ms var(--lucid-ease);
+}
+
+/* Stock full-area layer painted with Spotify's palette background
+ * (solid rgb(101,0,0) on this album) — that was the flat red field
+ * burying the artwork. Clear it; album colour comes from the art. */
+.OaXGHrbiWJI_moHj0__w {
+	background-color: transparent !important;
+}
+
+.KWWXuxNH4iqU5uEf2xJA {
+	opacity: 0.45;
+	/* Stock bg-color (.42 dark) ends at this layer's bottom edge,
+	 * printing a horizontal seam across the viewport. Clear it and
+	 * fade the gradient out at the bottom instead. */
+	background-color: transparent;
+	/* Horizontal counter-gradient: the stage darkens toward the
+	 * bottom-right, which read as a dark object on the right side. */
+	background-image: linear-gradient(90deg, rgb(0 0 0 / 0.3), transparent 38%, transparent 55%, rgb(255 255 255 / 0.35)),
+		linear-gradient(180deg, var(--lucid-cinema-from, var(--cinema-mode-bg-color-from)) 0%, var(--lucid-cinema-to, var(--cinema-mode-bg-color-to)) 72%, transparent 100%);
+}
+
+/* Cinema artwork is softer than Home's: heavy blur melts dark
+ * photo patches into colour fields (the "object in front" shadow
+ * was the cover's own dark region), and the drift stops so nothing
+ * moves behind the text. */
+.lucid-cinema-on #lucid-art-bg {
+	--lucid-cover-opacity: 0.08;
+}
+
+.lucid-cinema-on #lucid-art-bg .lucid-scene .lucid-art-layer {
+	filter: blur(110px) saturate(1.4) brightness(1.12);
+	animation: none;
+}
+
+.lucid-cinema-on .BKBhMtk7_HSsKiFLJtC_ .xT1RZwPYcz7B6Ce7d5_5 {
+	background-color: rgba(var(--spice-rgb-main), 0.06);
+	outline-color: transparent;
+}
+
+:is(#main-view, .BKBhMtk7_HSsKiFLJtC_) .MFEBmMwUCW5Qmg8VwGim {
+	transition: color var(--lucid-motion) var(--lucid-ease), opacity var(--lucid-motion) var(--lucid-ease), filter var(--lucid-motion) var(--lucid-ease);
+}
+
+:is(#main-view, .BKBhMtk7_HSsKiFLJtC_) .MFEBmMwUCW5Qmg8VwGim:is(.NToFVceZLenbhmfcDb3s, .tixQoLB1xUrPglVJ91J4) {
+	filter: blur(1px);
+}
+
+:is(#main-view, .BKBhMtk7_HSsKiFLJtC_) .MFEBmMwUCW5Qmg8VwGim.lucid-line-passed {
+	color: var(--lyrics-color-passed, var(--lucid-text));
+	opacity: 0.55;
+	filter: blur(0.6px);
+}
+
+.ULuul4Syvtoi_fq4QdBs {
+	font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", Inter, system-ui, "Helvetica Neue", Arial, sans-serif;
+	letter-spacing: 0.008em;
+	color: var(--lyrics-color-inactive);
+	opacity: 0.55;
+	transition: color var(--lucid-motion) var(--lucid-ease), opacity var(--lucid-motion) var(--lucid-ease);
+}
+
+/* Apple typography: SF Pro first (-apple-system on Apple platforms),
+ * Inter as the metric-clean substitute elsewhere. Tracking follows
+ * Apple's measured SF table (+4/1000em at 64pt ≈ +0.004em). */
+.tUO1WBVA3vpkKoCsTCU_ {
+	font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", Inter, system-ui, "Helvetica Neue", Arial, sans-serif;
+	letter-spacing: 0.004em;
+	text-shadow: 0 0 14px rgb(255 255 255 / 0.16), 0 2px 18px var(--lucid-shadow);
+	transition: color var(--lucid-motion) var(--lucid-ease), transform var(--lucid-motion) var(--lucid-ease), opacity var(--lucid-motion) var(--lucid-ease), text-shadow var(--lucid-motion) var(--lucid-ease);
+}
+
+/* Active line styling hangs off the stock active class so it lands
+ * in the same frame as Spotify's own state change — the JS-toggled
+ * class lagged up to 250ms behind, flashing stock white first. */
+:is(#main-view, .BKBhMtk7_HSsKiFLJtC_) .MFEBmMwUCW5Qmg8VwGim.xp5WpqjB3u9hFHWKn2aE .tUO1WBVA3vpkKoCsTCU_ {
+	color: var(--lyrics-color-active, var(--lucid-text)) !important;
+	text-shadow: 0 0 26px rgb(from var(--lyrics-accent, #ffffff) r g b / 0.38), 0 2px 18px var(--lucid-shadow);
+	transform: scale(1.025);
+	transform-origin: left center;
+}
+
+.tUO1WBVA3vpkKoCsTCU_.lucid-line-active {
+	transform: scale(1.025);
+	transform-origin: left center;
+}
+
+.tUO1WBVA3vpkKoCsTCU_.lucid-line-active:dir(rtl) {
+	transform-origin: right center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.lucid-cinema-on #lucid-art-bg .lucid-art-layer {
+		animation: lucid-drift 36s ease-in-out infinite alternate;
+	}
+
+	@keyframes lucid-drift {
+		from { transform: translate(-1%, -1%) scale(1.02); }
+		to { transform: translate(1.5%, 1%) scale(1.12); }
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	:root {
+		--lucid-motion: 0ms;
+		--lucid-art-fade: 0ms;
+		--lucid-press-scale: 1;
+	}
+
+	.tUO1WBVA3vpkKoCsTCU_.lucid-line-active {
+		transform: none;
+	}
+
+	#main-view [data-testid$="-page"],
+	:is(.main-contextMenu-menu, [data-encore-id="menu"], [data-encore-id="popover"]) {
+		animation: none;
+	}
+
+	:is(#Desktop_LeftSidebar_Id, #main-view) [data-encore-id="chip"]:active,
+	#main-view :is(.main-card-card, [class*="legacy-box--as-link"]):active {
+		transform: none;
+	}
+}
+
+@media (prefers-contrast: more) {
+	:root {
+		--lucid-content-fill: var(--spice-main);
+		--lucid-side-fill: rgba(var(--spice-rgb-sidebar), 0.92);
+		--lucid-clear-fill: rgba(var(--spice-rgb-player), 0.88);
+		--lucid-clear-hover: var(--spice-main-elevated);
+		--lucid-menu-fill: var(--spice-main-elevated);
+		--lucid-card-fill: var(--spice-card);
+		--lucid-card-fill-hover: var(--spice-highlight-elevated);
+		--lucid-panel-fill: rgba(var(--spice-rgb-sidebar), 0.92);
+		--lucid-divider: rgb(236 243 255 / 0.30);
+	}
+}
+
+@media (prefers-reduced-transparency: reduce) {
+	:root {
+		--lucid-content-fill: var(--spice-main);
+		--lucid-side-fill: var(--spice-sidebar);
+		--lucid-clear-fill: var(--spice-player);
+		--lucid-clear-hover: var(--spice-main-elevated);
+		--lucid-menu-fill: var(--spice-main-elevated);
+		--lucid-card-fill: var(--spice-card);
+		--lucid-card-fill-hover: var(--spice-highlight-elevated);
+		--lucid-panel-fill: var(--spice-sidebar);
+		--background-base: var(--spice-main);
+		--background-elevated-base: var(--spice-main-elevated);
+		--lucid-panel-frost: none;
+		--lucid-frost: none;
+		--lucid-clear-frost: none;
+		--lucid-card-frost: none;
+	}
+
+	#lucid-art-bg,
+	.lucid-optics {
+		display: none;
+	}
+
+	/* Keep the scroll-edge dissolve; it is a fade, not a transparency
+	 * effect, and it prevents the hard panel-boundary cut. */
+
+	#main-view .main-topBar-background {
+		mask-image: none;
+	}
+
+	.lucid-cinema-on .BKBhMtk7_HSsKiFLJtC_ {
+		background-color: var(--spice-sidebar);
+	}
+
+	.lucid-cinema-on .BKBhMtk7_HSsKiFLJtC_ .xT1RZwPYcz7B6Ce7d5_5 {
+		background-color: var(--spice-main);
+	}
+}
