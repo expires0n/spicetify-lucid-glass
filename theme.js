@@ -389,23 +389,90 @@
 
 		cleanTranslationCache();
 
+		// Current builds render cinema in .Root__cinema-view; pre-dwp builds
+		// mount it in the right-panel container .BKBhMtk7_HSsKiFLJtC_. Each has
+		// its own line wrapper/text classes.
+		const cinemaModes = [
+			{
+				container: ".Root__cinema-view",
+				wrap: ".J4_kkGYm5hjbZlztykxr",
+				active: ".SOT5gG00YqnGQ4uR7PwQ",
+				lyric: ".lyrics-lyricsContent-text, .tTJvSBNfeQLp4kyD7ULO",
+			},
+			{
+				container: ".BKBhMtk7_HSsKiFLJtC_",
+				wrap: ".MFEBmMwUCW5Qmg8VwGim",
+				active: ".xp5WpqjB3u9hFHWKn2aE",
+				lyric: ".tUO1WBVA3vpkKoCsTCU_",
+			},
+		];
+
+		// A cinema container can stay mounted (and keep its rects) while the
+		// view is collapsed behind other panes — only treat it as visible
+		// when its own line column actually sits inside the viewport.
+		function isOnScreen(el) {
+			const r = el.getBoundingClientRect();
+			return r.width > 1 && r.height > 1 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+		}
+
+		function isCinemaVisible(container) {
+			const view = container.getBoundingClientRect();
+			if (view.width < 1 || view.height < 1 || view.bottom <= 0 || view.top >= innerHeight) return false;
+			if (container.classList.contains("Root__cinema-view")) {
+				// Current builds mount this overlay only while cinema is the
+				// active page. A side-by-side or re-hosted right sidebar may
+				// cover part of it, but the lyric column is still on screen.
+				const wraps = [...container.querySelectorAll(".J4_kkGYm5hjbZlztykxr")];
+				return wraps.length ? wraps.some((w) => isOnScreen(w)) : true;
+			}
+			// Pre-dwp builds mount the right panel for both cinema and the
+			// expanded player; only the former paints lyric lines. An open
+			// right sidebar overlapping the view means the panel is showing
+			// Now Playing view instead, so treat it as non-cinema.
+			const blocks = document.querySelector(".Root__right-sidebar.Root__right-sidebar-expanded, .Root__right-sidebar > .Root__right-sidebar-peek.Root__right-sidebar-expanded");
+			if (blocks) {
+				const br = blocks.getBoundingClientRect();
+				const overlaps = br.left < view.right && br.right > view.left && br.top < view.bottom && br.bottom > view.top;
+				if (overlaps && br.width > 0 && br.height > 0 && getComputedStyle(blocks).visibility !== "hidden") return false;
+			}
+			return true;
+		}
+
+		function visibleCinema() {
+			for (const mode of cinemaModes) {
+				const container = document.querySelector(mode.container);
+				if (!container?.getClientRects().length) continue;
+				if (!isCinemaVisible(container)) continue;
+				const wraps = container.querySelectorAll(mode.wrap);
+				if (!wraps.length) continue;
+				return { mode, container, wraps };
+			}
+			return null;
+		}
+
+		function clearLyricMarks() {
+			activeLyric?.classList.remove("lucid-line-active");
+			activeLyric = null;
+			for (const marked of document.querySelectorAll(".lucid-line-passed, .lucid-line-active")) {
+				marked.classList.remove("lucid-line-passed", "lucid-line-active");
+			}
+			activeWrap = null;
+		}
+
 		function syncCinema() {
 			cleanTranslationAttrs();
-			// This container is mounted for cinema and the expanded player.
-			const cinema = document.querySelector(".BKBhMtk7_HSsKiFLJtC_");
-			const visible = Boolean(cinema?.getClientRects().length);
+			const cinema = visibleCinema();
+			const visible = Boolean(cinema);
 			root.classList.toggle("lucid-cinema-on", visible);
 			if (!visible) {
-				if (activeWrap) {
-					activeLyric?.classList.remove("lucid-line-active");
-					activeLyric = null;
-					activeWrap = null;
-				}
+				if (activeWrap || document.querySelector(".lucid-line-passed, .lucid-line-active")) clearLyricMarks();
 				return;
 			}
-			const wraps = cinema.querySelectorAll(".MFEBmMwUCW5Qmg8VwGim");
+			const { mode, container, wraps } = cinema;
 			// Stock active class is the fast path; opacity scan is the fallback.
-			let currentWrap = cinema.querySelector(".MFEBmMwUCW5Qmg8VwGim.xp5WpqjB3u9hFHWKn2aE");
+			// The lucid marks themselves stay on the wrappers (siblings of the
+			// lyric text, not nested inside it).
+			let currentWrap = container.querySelector(`${mode.wrap}${mode.active}`);
 			if (!currentWrap) {
 				for (const line of wraps) {
 					if (Number(getComputedStyle(line).opacity) > 0.9) {
@@ -420,10 +487,9 @@
 			for (const line of wraps) {
 				if (line === currentWrap) before = false;
 				line.classList.toggle("lucid-line-passed", before);
+				line.classList.toggle("lucid-line-active", line === currentWrap);
 			}
-			activeLyric?.classList.remove("lucid-line-active");
-			activeLyric = currentWrap?.querySelector(".tUO1WBVA3vpkKoCsTCU_") || null;
-			activeLyric?.classList.add("lucid-line-active");
+			activeLyric = currentWrap || null;
 			activeWrap = currentWrap;
 		}
 

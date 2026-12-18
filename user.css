@@ -241,8 +241,14 @@ html[data-lucid-cover="1"] .lucid-art-layer[data-lucid-slot="1"] {
 	background-color: var(--lucid-clear-hover);
 }
 
-/* Window frame */
+/* Window frame. New builds paint .Root__top-container with an opaque
+ * surface colour that sits above #lucid-art-bg and hides the whole
+ * blurred-cover backdrop; the per-pane background vars replace it.
+ * The now-playing bar wrapper is included so the backdrop shows behind
+ * the floating player pill. */
 .Root,
+.Root__top-container,
+.Root__now-playing-bar,
 .PbMBx95owTmQYYdfnp3j,
 .G0r21Xb5HbCgpzJwqiev {
 	background-color: transparent !important;
@@ -267,6 +273,77 @@ html[data-lucid-cover="1"] .lucid-art-layer[data-lucid-slot="1"] {
 	background-image: var(--lucid-pane-light);
 	box-shadow: var(--lucid-pane-edge), 0 8px 24px rgb(4 9 17 / 0.26);
 	backdrop-filter: var(--lucid-frost);
+}
+
+/* The library list paints its own --background-base (.42) over the
+ * sidebar, so the frost fill stacked to a ~69% dark slab. Let the
+ * panel be the only surface. */
+.main-yourLibraryX-entryPoints,
+.main-yourLibraryX-libraryContainer {
+	background-color: transparent !important;
+}
+
+/* Right panel surface. Current builds mount the panel as
+ * .Root__right-sidebar > .Root__right-sidebar-peek > overlayWrapper >
+ * Root__right-sidebar-peekContent (pre-dwp: .Root__dMf_...); the same
+ * regular-glass treatment as the left sidebar goes on whatever wrapper
+ * holds the panel so the blurred cover shows through it. */
+.Root__right-sidebar > :is(.Root__right-sidebar-peek, .Root__right-sidebar-overlayWrapper, [class*="right-sidebar"]) {
+	border-radius: var(--lucid-radius-pane);
+	overflow: hidden;
+}
+
+.Root__right-sidebar > .Root__right-sidebar-peek,
+.dMf_PkfPVTEuSmc11MZp,
+.BKBhMtk7_HSsKiFLJtC_ {
+	--cinema-container-radius: var(--lucid-radius-pane);
+	--section-background-base: rgba(var(--spice-rgb-card), 0.50);
+	outline-color: transparent;
+	background-color: var(--lucid-side-fill) !important;
+	background-image: var(--lucid-pane-light) !important;
+	box-shadow: var(--lucid-pane-edge), 0 8px 24px rgb(4 9 17 / 0.26) !important;
+	backdrop-filter: var(--lucid-frost) !important;
+}
+
+/* Current builds keep the right sidebar as a plain grid cell at z-index 4
+ * (the cinema view is 5) and paint the panel through the peek wrapper's
+ * own glass. Outside expanded-player mode the sidebar stays in its grid
+ * cell; no general re-z-index or re-fill of .Root__right-sidebar itself.
+ *
+ * Expanded-player mode (html.fullscreen): the grid stops at the left
+ * sidebar's width; the cinema view spans from the left nav's column to
+ * the right edge and the right sidebar cell is re-hosted as an overlay
+ * cell on top of it (classes .RYHNAc0i4J5hDFQSezrw / .i7X8RVjZPy66Kx0dUHIK
+ * pull it over the nav and now-playing rows). While that overlay is on
+ * screen the sidebar is the topmost pane, so its glass has to be the one
+ * the user sees — let it stack above the cinema view. */
+.lucid-cinema-on .Root__right-sidebar:is(.RYHNAc0i4J5hDFQSezrw, .i7X8RVjZPy66Kx0dUHIK) {
+	z-index: calc(var(--above-everything-except-now-playing-bar-z-index) + 1);
+}
+
+.lucid-cinema-on .Root__right-sidebar:is(.RYHNAc0i4J5hDFQSezrw, .i7X8RVjZPy66Kx0dUHIK) > .Root__right-sidebar-peek {
+	border-radius: var(--lucid-radius-pane);
+	overflow: hidden;
+}
+
+/* Collapsed right rail: stock paints the overlay with opaque
+ * --background-base to mask the panel preview underneath. That token is
+ * translucent here, so the preview bled through as a clipped sliver.
+ * Hide the preview while collapsed and let the peek's glass be the rail. */
+.Root__right-sidebar-collapsed .Root__right-sidebar-peekContent {
+	visibility: hidden;
+}
+
+.Root__right-sidebar-overlay {
+	background-color: transparent;
+}
+
+/* Cinema owns the Now Playing content; opening cinema from the expanded
+ * Now Playing view leaves the sidebar shell mounted but with an empty
+ * [data-npv-root]. Collapse the empty shell so the cinema pane spans the
+ * full width instead of leaving a blank glass card on the right. */
+.lucid-cinema-on .Root__right-sidebar:has(> .Root__right-sidebar-peek.Root__right-sidebar-expanded .Root__right-sidebar-peekContent [data-npv-root]:empty) {
+	display: none;
 }
 
 /* Right panel: no shadow, no gradient. Pixel evidence showed the
@@ -327,6 +404,10 @@ html[data-lucid-cover="1"] .lucid-art-layer[data-lucid-slot="1"] {
 
 .lucid-cinema-on .BKBhMtk7_HSsKiFLJtC_ .xT1RZwPYcz7B6Ce7d5_5 {
 	background-color: rgba(var(--spice-rgb-main), 0.06) !important;
+}
+
+.lucid-cinema-on .BKBhMtk7_HSsKiFLJtC_ .main-nowPlayingView-section {
+	background-color: rgba(var(--spice-rgb-card), 0.30);
 }
 
 #Desktop_LeftSidebar_Id .yAneh8mS1FolwrgwEr9D,
@@ -408,26 +489,57 @@ html[data-lucid-cover="1"] .lucid-art-layer[data-lucid-slot="1"] {
 	background: transparent;
 }
 
-/* Home header tint: stock layer is a 256px block whose background ends
- * abruptly. Stretch it, desaturate it, and dissolve its lower half with
- * a long mask tail so the page colour melts into the content fill. */
-#main-view .h1AjDPMDbQn9UTUl6owY {
-	height: 340px;
-	opacity: 0.82;
-	filter: saturate(0.72) brightness(0.96);
-	mask-image: linear-gradient(to bottom, black 12%, rgb(0 0 0 / 0.78) 38%,
-		rgb(0 0 0 / 0.50) 58%, rgb(0 0 0 / 0.22) 76%, rgb(0 0 0 / 0.07) 90%, transparent);
+/* Home header tint: stock layer is a 256px block whose gradient ends
+ * at opaque --background-base — a hard horizontal cut 256px down the
+ * page. Stretch it, desaturate/dim it hard, and dissolve it with a long
+ * mask tail so the colour melts into the content fill over ~400px
+ * instead of guillotining behind the chips/tiles. Current builds name
+ * it .main-home-homeHeader; the hashed class is the pre-dwp build. */
+#main-view :is(.main-home-homeHeader, .h1AjDPMDbQn9UTUl6owY) {
+	height: 560px;
+	opacity: 0.6;
+	filter: saturate(0.5) brightness(0.92);
+	mask-image: linear-gradient(to bottom, black 26%, rgb(0 0 0 / 0.62) 46%,
+		rgb(0 0 0 / 0.30) 66%, rgb(0 0 0 / 0.10) 84%, transparent 98%);
+	-webkit-mask-image: linear-gradient(to bottom, black 26%, rgb(0 0 0 / 0.62) 46%,
+		rgb(0 0 0 / 0.30) 66%, rgb(0 0 0 / 0.10) 84%, transparent 98%);
 }
 
-/* Spotify has separate legacy and dynamic color layers for the entity
- * header and action bar. The same page wash sits behind both and the tracks. */
-#main-view .main-entityHeader-containerNormal :is(.N6W22Ky7W6I93tr3vrqE, .A0hGajCN2_Y1J_AjxSJh),
-#main-view :is(.T2XRKvkWneSSMSOCEo40, .rRzDzkFoPB1jsHaUjsDT) {
+/* Entity headers paint the page's dynamic colour through stacked
+ * layers (.main-entityHeader-backgroundColor, the action-bar
+ * backgrounds). Every variant terminates in a visible step where the
+ * layer ends: seamless ends at --background-base-20 over a solid
+ * spice-main fill, the low-colour fallback at opaque --background-base,
+ * the action-bar layer at spice-main 173px down. Clear them all —
+ * current semantic names plus the pre-dwp hashed ones — and let
+ * --lucid-header-wash below tint the page with a radial gradient that
+ * has no bottom edge at all. */
+#main-view :is(.main-entityHeader-backgroundColor,
+	.playlist-playlist-actionBarBackground-background,
+	.main-actionBarBackground-background,
+	.main-entityHeader-containerNormal :is(.N6W22Ky7W6I93tr3vrqE, .A0hGajCN2_Y1J_AjxSJh),
+	.T2XRKvkWneSSMSOCEo40, .rRzDzkFoPB1jsHaUjsDT) {
 	background: transparent !important;
 }
 
+/* The overlay gradient ends at 50% black exactly at the header's
+ * bottom edge. Fade its last stretch out instead so photo headers
+ * melt into the page rather than stepping down. */
+#main-view .main-entityHeader-overlay {
+	background-image: linear-gradient(to bottom, transparent 52%,
+		rgb(0 0 0 / 0.34) 78%, transparent 100%), var(--background-noise);
+}
+
+/* playlistContent starts immediately below the header painting an
+ * opaque --background-base slab: its top edge is the same hard line.
+ * Make it transparent so the action bar and tracks sit directly on
+ * the main-view fill, under the header wash. */
+#main-view .playlist-playlist-playlistContent {
+	background-color: transparent;
+}
+
 #main-view :is([data-testid="playlist-page"], [data-testid="album-page"]),
-#main-view .main-view-container__scroll-node-child:has(.main-entityHeader-containerNormal):not(:has([data-testid="playlist-page"], [data-testid="album-page"])) {
+#main-view .main-view-container__scroll-node-child:has(.main-entityHeader-container, .main-entityHeader-containerNormal):not(:has([data-testid="playlist-page"], [data-testid="album-page"])) {
 	background-image: var(--lucid-header-wash);
 	background-repeat: no-repeat;
 }
@@ -638,6 +750,18 @@ html[data-lucid-cover="1"] .lucid-art-layer[data-lucid-slot="1"] {
 	transition: background-color var(--lucid-motion) var(--lucid-ease);
 }
 
+/* Current builds card every panel section (.main-nowPlayingView-section
+ * and its siblings) straight on the panel with --section-background-base
+ * — an opaque palette colour on the lyrics preview — plus axis-aligned
+ * 8px corners. Give each card the regular-glass look and the cover
+ * radius so cards sit on the panel instead of stamping on it. */
+.Root__right-sidebar .main-nowPlayingView-section {
+	background-color: var(--section-background-base, rgba(var(--spice-rgb-card), 0.50));
+	border-radius: var(--lucid-radius-cover);
+	box-shadow: inset 0 1px 0 rgb(250 253 255 / 0.22), inset 0 0 0 1px rgb(231 241 255 / 0.09);
+	backdrop-filter: var(--lucid-frost);
+}
+
 /* Related music videos card: stock padding is 0 and the header/track
  * sit at x=8, while every other panel card insets content by 16px.
  * Shift header + carousel by 8px and add 16px top/bottom so the first
@@ -757,9 +881,20 @@ html[data-lucid-cover="1"] .lucid-art-layer[data-lucid-slot="1"] {
  * gradient layer is muted (background gradients cannot transition,
  * so track changes snapped), colour movement comes from the
  * crossfading blurred cover underneath. Line state changes run on
- * the long settle curve instead of the stock 0.1s snap. */
-.Root__lyrics-cinema {
-	background-color: transparent;
+ * the long settle curve instead of the stock 0.1s snap.
+ *
+ * Current builds render cinema in .Root__cinema-view instead (an
+ * overlay spread across the grid, controls hidden until hover),
+ * with the same structure underneath: the 0.42 dark pane container,
+ * the palette gradient layer, an opaque --lyrics-color-background
+ * fill, and lyric lines in --encore-title-font-stack. */
+.Root__lyrics-cinema,
+.Root__cinema-view > .main-actionBar-ActionBarContainer,
+.Root__cinema-view .KQ5SDwOFi3U9EYsWMAag,
+.Root__cinema-view .f5IimFOcWI6VZcJ1ilua,
+.Root__cinema-view .Ii0P5lvVrAzHgsutQTVz {
+	background-color: transparent !important;
+	background-image: none !important;
 }
 
 /* The stage's diagonal gradient darkens toward the bottom-right;
@@ -769,6 +904,33 @@ html[data-lucid-cover="1"] .lucid-art-layer[data-lucid-slot="1"] {
 	background: linear-gradient(180deg, var(--lucid-cinema-from, #232b3a), var(--lucid-cinema-to, #0d1119));
 }
 
+/* Pane radius for the overlaid cinema view (the root's own rule sets
+ * 0px while controls are hidden and 4px otherwise). */
+.lucid-cinema-on .Root__cinema-view {
+	--cinema-container-radius: var(--lucid-radius-pane);
+	border-radius: var(--lucid-radius-pane);
+	outline-color: transparent;
+}
+
+/* Keep the cinema view cinematic: no scrollbar rail on the right. */
+.lucid-cinema-on .Root__cinema-view,
+.lucid-cinema-on .Root__cinema-view * {
+	scrollbar-width: none;
+}
+
+.lucid-cinema-on .Root__cinema-view::-webkit-scrollbar,
+.lucid-cinema-on .Root__cinema-view ::-webkit-scrollbar {
+	display: none;
+}
+
+/* Cover palette fallback behind the view: body paints the gradient and
+ * the blurred artwork layers sit above it at low opacity for texture,
+ * so the top container must stay clear here (an opaque gradient on it
+ * would bury both the stage and the art texture). */
+.lucid-cinema-on .Root__top-container {
+	background-image: none !important;
+}
+
 .lucid-cinema-on .BKBhMtk7_HSsKiFLJtC_ {
 	--cinema-container-radius: var(--lucid-radius-pane);
 	background-color: rgba(var(--spice-rgb-sidebar), 0.10);
@@ -776,6 +938,12 @@ html[data-lucid-cover="1"] .lucid-art-layer[data-lucid-slot="1"] {
 	 * which read as a dark band on the right in cinema. BKBh paints
 	 * above its backdrop, so this evens the field without touching
 	 * the global stage. */
+	background-image: linear-gradient(90deg, rgb(0 0 0 / 0.18), transparent 42%, transparent 58%, rgb(255 255 255 / 0.04));
+}
+
+/* Same clear-glass treatment for the current cinema pane container. */
+.lucid-cinema-on .Root__cinema-view .KQ5SDwOFi3U9EYsWMAag {
+	background-color: rgba(var(--spice-rgb-sidebar), 0.10);
 	background-image: linear-gradient(90deg, rgb(0 0 0 / 0.18), transparent 42%, transparent 58%, rgb(255 255 255 / 0.04));
 }
 
@@ -893,8 +1061,51 @@ html {
 	transform-origin: right center;
 }
 
+/* --- Current-build cinema lyrics -------------------------------------
+ * .Root__cinema-view lines: .J4_kkGYm5hjbZlztykxr wrappers, the active
+ * line marked .SOT5gG00YqnGQ4uR7PwQ (--lyrics-color-active), the rest
+ * --lyrics-color-inactive; .YtTJm1ld5AeUmuu75urR is the transliteration
+ * line beneath. theme.js toggles lucid-line-active and lucid-line-passed
+ * on the wrappers of the visible cinema view so state changes settle on
+ * the long curve instead of the stock 0.1s snap. */
+.Root__cinema-view .J4_kkGYm5hjbZlztykxr {
+	font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", Inter, system-ui, "Helvetica Neue", Arial, sans-serif;
+	letter-spacing: 0.004em;
+	color: var(--lyrics-color-inactive);
+	line-height: 1.14;
+	text-shadow: 0 0 14px rgb(255 255 255 / 0.16), 0 2px 18px var(--lucid-shadow);
+	transition: color var(--lucid-motion) var(--lucid-ease), opacity var(--lucid-motion) var(--lucid-ease),
+		filter var(--lucid-motion) var(--lucid-ease), transform var(--lucid-motion) var(--lucid-ease),
+		text-shadow var(--lucid-motion) var(--lucid-ease);
+}
+
+.Root__cinema-view .J4_kkGYm5hjbZlztykxr:is(.SOT5gG00YqnGQ4uR7PwQ, .lucid-line-active) {
+	color: var(--lyrics-color-active, var(--lucid-text));
+	text-shadow: 0 0 26px rgb(from var(--lyrics-accent, #ffffff) r g b / 0.38), 0 2px 18px var(--lucid-shadow);
+	transform: scale(1.025);
+	transform-origin: left center;
+}
+
+.Root__cinema-view .J4_kkGYm5hjbZlztykxr.lucid-line-passed {
+	color: var(--lyrics-color-passed, var(--lyrics-color-active, var(--lucid-text)));
+	opacity: 0.55;
+	filter: blur(0.6px);
+}
+
+.Root__cinema-view .J4_kkGYm5hjbZlztykxr:is(.YtTJm1ld5AeUmuu75urR, :has(> .YtTJm1ld5AeUmuu75urR)) {
+	font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", Inter, system-ui, "Helvetica Neue", Arial, sans-serif;
+	letter-spacing: 0.008em;
+	opacity: 0.55;
+	text-shadow: none;
+}
+
+/* Typing halo rides the inline text span when the build nests one. */
+.Root__cinema-view .J4_kkGYm5hjbZlztykxr :is(.tTJvSBNfeQLp4kyD7ULO, .lyrics-lyricsContent-text) {
+	transition: color var(--lucid-motion) var(--lucid-ease), opacity var(--lucid-motion) var(--lucid-ease), text-shadow var(--lucid-motion) var(--lucid-ease);
+}
+
 @media (prefers-reduced-motion: no-preference) {
-	.lucid-cinema-on #lucid-art-bg .lucid-art-layer {
+	#lucid-art-bg .lucid-art-layer {
 		animation: lucid-drift 36s ease-in-out infinite alternate;
 	}
 
@@ -911,7 +1122,8 @@ html {
 		--lucid-press-scale: 1;
 	}
 
-	.tUO1WBVA3vpkKoCsTCU_.lucid-line-active {
+	.tUO1WBVA3vpkKoCsTCU_.lucid-line-active,
+	.Root__cinema-view .J4_kkGYm5hjbZlztykxr:is(.SOT5gG00YqnGQ4uR7PwQ, .lucid-line-active) {
 		transform: none;
 	}
 
@@ -976,5 +1188,10 @@ html {
 
 	.lucid-cinema-on .BKBhMtk7_HSsKiFLJtC_ .xT1RZwPYcz7B6Ce7d5_5 {
 		background-color: var(--spice-main);
+	}
+
+	.lucid-cinema-on .Root__cinema-view .KQ5SDwOFi3U9EYsWMAag {
+		background-color: var(--spice-main);
+		background-image: none;
 	}
 }
